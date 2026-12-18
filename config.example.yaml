@@ -1,0 +1,75 @@
+# Example runtime & benchmark configuration for vllm-quant-serving-bench
+# Copy to config.yaml or set MENU_SERVING_CONFIG=/path/to/config.yaml to override defaults.
+
+vram_budget:
+  total_vram_gib: 20.0
+  # In-process vLLM V1 budget (leaves room for ONNX Runtime BFCArena + transient workspaces)
+  vllm_gpu_memory_utilization: 0.45
+  vllm_max_num_seqs: 64
+  vllm_max_model_len: 1024
+  vllm_enable_v1_multiprocessing: false
+  # ONNX Runtime CUDA ExecutionProvider BFCArena cap (GiB)
+  ort_det_arena_gib: 5.0
+  ort_arena_extend_strategy: "kNextPowerOfTwo"
+  ocr_max_rebuilds_before_circuit_break: 5
+
+ocr_buckets:
+  # Images with max(H, W) <= 2048 run natively; larger images right/bottom-pad to 2560x2560
+  # with zero top-left coordinate offset so ORT BFCArena caches a single high-resolution bucket.
+  det_native_max_side: 2048
+  det_canonical_padded_size: 2560
+  rec_batch_size: 16
+  fallback_rec_batch_size: 6
+  rec_wide_aspect_ratio: 32.0
+  rec_ultrawide_aspect_ratio: 48.0
+  upscale_min_side: 640
+  upscale_max_factor: 2.5
+  upscale_median_box_height_px: 24.0
+
+thresholds:
+  watermark_angle_deg: 5.0
+  fallback_min_confidence: 0.50
+  deskew_confidence_threshold: 0.75
+  deskew_max_attempts: 40
+  translate_chunk_size: 64
+  merge_paragraphs: false
+  merge_gap_ratio: 1.0
+  merge_x_overlap: 0.25
+  price_safety_margin_ratio: 0.02
+
+render:
+  inpaint_method: "bgfill"        # bgfill | adaptive | lama | none
+  inpaint_device: "cuda"
+  inpaint_max_size: 1600
+  inpaint_bg_std_threshold: 18.0
+  inpaint_context_pad: 24
+  telea_radius: 3.0
+  mask_dilation_px: 5
+  font_quantize_step: 2
+  font_cluster_rel_tol: 0.16
+  stroke_bg_std_threshold: 24.0
+  jpeg_quality: 85
+
+models:
+  models_root: "/models"
+  translator_backend: "mt"
+  translator_model_dir: "/models/target-mt-7b-autoround"
+  base_mt_model_name: "target-mt-7b"
+  vl_ocr_model_dir: "/models/PaddleOCR-VL-1.6"
+
+quantization_benchmark:
+  reference_model: "Qwen2.5-7B-Instruct"
+  hardware: "NVIDIA A100-SXM4-80GB"
+  hbm_bandwidth_gbs: 2039.0
+  param_count: 7600000000
+  configs:
+    - "BF16"
+    - "GPTQ-INT8"
+    - "GPTQ-INT4"
+    - "AWQ-INT4"
+    - "AWQ-Marlin"
+    - "AutoRound-INT4"
+  prompt_lengths: [128, 1024, 4096]
+  concurrencies: [1, 8, 32]
+  output_len: 256
+  ppl_crosscheck_max_rel_diff: 0.0003
